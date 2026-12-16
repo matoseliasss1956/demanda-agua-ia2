@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pronóstico de Demanda de Agua · Sector A (El Tambo)</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo-drop" aria-hidden="true">💧</div>
+      <div>
+        <h1>Pronóstico de Demanda de Agua Potable</h1>
+        <p class="subtitle">Sector A · El Tambo (Huancayo) · Proyecto Final IA II — UPLA 2026-II</p>
+      </div>
+    </div>
+    <div class="status-pills">
+      <span class="pill pill-ok" id="pill-salud">● Conectando...</span>
+      <span class="pill pill-info" id="pill-modelo">Modelo: —</span>
+      <span class="pill pill-sec" id="pill-sha">SHA-256: —</span>
+      <a class="pill pill-link" href="/docs" target="_blank" rel="noopener">OpenAPI /docs ↗</a>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-tab="resumen">1. Datos y Limpieza</button>
+    <button class="tab" data-tab="modelos">2. Comparación de Modelos</button>
+    <button class="tab" data-tab="simulador">3. Simulador en Vivo</button>
+    <button class="tab" data-tab="mlops">4. MLOps, Seguridad y Rollback</button>
+  </nav>
+
+  <main class="container">
+    <!-- TAB 1: RESUMEN Y DATOS -->
+    <section id="tab-resumen" class="panel active">
+      <div class="kpi-grid">
+        <article class="kpi-card">
+          <span class="kpi-label">Histórico Analizado</span>
+          <strong class="kpi-value" id="kpi-dias">—</strong>
+          <small id="kpi-rango">2021-01-01 al 2025-12-31</small>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Limpieza Sin Fuga</span>
+          <strong class="kpi-value" id="kpi-limpieza">—</strong>
+          <small>Imputados por mismo día de semana</small>
+        </article>
+        <article class="kpi-card highlight">
+          <span class="kpi-label">RMSE Validación 2025 (Red Ganadora)</span>
+          <strong class="kpi-value" id="kpi-rmse">—</strong>
+          <small id="kpi-modelo-nombre">—</small>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Reducción vs. Mejor Línea Base</span>
+          <strong class="kpi-value" id="kpi-reduccion">—</strong>
+          <small id="kpi-razon">Meta rúbrica: ≤ 0.85×</small>
+        </article>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>Serie Temporal Diaria (2021–2025) · Huecos y Cortes de Servicio</h2>
+            <p class="card-desc">Separación temporal estricta: Entrenamiento (2021–2024) vs. Validación (2025). Los cortes (&lt; 0.80× mediana móvil 15d) y huecos se tratan por partición.</p>
+          </div>
+          <div class="controls-inline">
+            <label for="select-anio">Filtrar año:</label>
+            <select id="select-anio">
+              <option value="all">Todos (2021–2025)</option>
+              <option value="2021">2021</option>
+              <option value="2022">2022</option>
+              <option value="2023">2023</option>
+              <option value="2024">2024</option>
+              <option value="2025" selected>2025 (Validación)</option>
+            </select>
+          </div>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="chart-serie"></canvas>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>Pronóstico vs. Demanda Real en Validación (2025)</h2>
+            <p class="card-desc">Comparación diaria de la red neuronal en producción (v2) frente a la línea base de persistencia (t-1).</p>
+          </div>
+          <div class="controls-inline">
+            <label for="select-trimestre">Periodo 2025:</label>
+            <select id="select-trimestre">
+              <option value="feb-abr" selected>Feb–Abr (inc. Semana Santa)</option>
+              <option value="q1">Ene–Mar</option>
+              <option value="q2">Abr–Jun</option>
+              <option value="q3">Jul–Sep</option>
+              <option value="q4">Oct–Dic (90 días públicos)</option>
+              <option value="all">Todo 2025</option>
+            </select>
+          </div>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="chart-validacion"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: COMPARACIÓN DE MODELOS -->
+    <section id="tab-modelos" class="panel">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Comparación de RMSE en Validación (m³/día)</h2>
+              <p class="card-desc">Media de 3 semillas independientes (42, 123, 777). Menor es mejor.</p>
+            </div>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="chart-comparacion"></canvas>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Curva de Aprendizaje de la Red Elegida</h2>
+              <p class="card-desc" id="desc-curva">RMSE de entrenamiento vs. validación por época (early stopping).</p>
+            </div>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="chart-curva"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>Tabla Comparativa Final (Validación 2025)</h2>
+            <p class="card-desc">Incluye líneas base, modelo clásico (Semana 6) y las tres arquitecturas neuronales.</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table id="tabla-comparacion">
+            <thead>
+              <tr>
+                <th>Modelo</th>
+                <th>Familia</th>
+                <th>Configuración</th>
+                <th>RMSE (m³/día)</th>
+                <th>MAE (m³/día)</th>
+                <th>RMSE / Mejor Base</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>Exploración de Hiperparámetros (Semana 10 · 3 Semillas por Configuración)</h2>
+            <p class="card-desc">Registro transparente de todas las combinaciones evaluadas en validación.</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table id="tabla-hiperparametros">
+            <thead>
+              <tr>
+                <th>Arquitectura</th>
+                <th>Hiperparámetros</th>
+                <th>Parámetros</th>
+                <th>RMSE (media ± desv.)</th>
+                <th>MAE (media ± desv.)</th>
+                <th>Razón vs. Base</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: SIMULADOR EN VIVO -->
+    <section id="tab-simulador" class="panel">
+      <div class="grid-sim">
+        <div class="card">
+          <h2>Simulador Interactivo · <code>POST /predecir</code></h2>
+          <p class="card-desc">Carga un escenario real de validación o modifica el clima/feriado para consultar la API en tiempo real.</p>
+
+          <div class="presets" id="preset-buttons"></div>
+
+          <form id="form-predecir" class="form-grid">
+            <div class="field">
+              <label for="in-fecha">Fecha a predecir (AAAA-MM-DD)</label>
+              <input type="date" id="in-fecha" value="2025-04-18" required />
+            </div>
+            <div class="field">
+              <label for="in-temp">Temperatura media (°C): <strong id="lbl-temp">15.9</strong></label>
+              <input type="range" id="in-temp" min="4" max="24" step="0.1" value="15.9" />
+            </div>
+            <div class="field">
+              <label for="in-lluvia">Lluvia esperada (mm): <strong id="lbl-lluvia">0.0</strong></label>
+              <input type="range" id="in-lluvia" min="0" max="40" step="0.5" value="0.0" />
+            </div>
+            <div class="field">
+              <label for="in-feriado">¿Feriado / Semana Santa?</label>
+              <select id="in-feriado">
+                <option value="0">0 — Día laborable / normal</option>
+                <option value="1" selected>1 — Feriado nacional o Semana Santa</option>
+              </select>
+            </div>
+            <div class="field full">
+              <label for="in-historial">Historial de 28 días previos (m³, separados por coma)</label>
+              <textarea id="in-historial" rows="3" required></textarea>
+            </div>
+            <div class="actions full">
+              <button type="submit" class="btn-primary">⚡ Predecir con API</button>
+              <button type="button" id="btn-lote" class="btn-secondary">📦 Probar Lote (7 escenarios · /predecir_lote)</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card result-card">
+          <h2>Resultado de Inferencia en Vivo</h2>
+          <div class="pred-hero">
+            <span class="pred-label">Demanda pronosticada</span>
+            <div class="pred-value" id="out-demanda">— m³</div>
+            <div class="pred-meta">
+              <span id="out-modelo">Modelo: —</span>
+              <span id="out-latencia">Latencia HTTP: — ms</span>
+              <span id="out-delta">vs. media 28d: —</span>
+            </div>
+            <div class="pred-real" id="out-real"></div>
+          </div>
+
+          <div class="chart-wrap small">
+            <canvas id="chart-simulador"></canvas>
+          </div>
+
+          <div id="lote-resultado" class="lote-box hidden">
+            <h3>Respuesta de <code>POST /predecir_lote</code> (variación de temperatura)</h3>
+            <div class="table-wrap">
+              <table id="tabla-lote">
+                <thead>
+                  <tr>
+                    <th>Escenario</th>
+                    <th>Temp (°C)</th>
+                    <th>Lluvia (mm)</th>
+                    <th>Feriado</th>
+                    <th>Pronóstico (m³)</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: MLOPS Y SEGURIDAD -->
+    <section id="tab-mlops" class="panel">
+      <div class="grid-2">
+        <div class="card">
+          <h2>Integridad del Artefacto y Mitigación de Riesgos</h2>
+          <ul class="bullet-list">
+            <li><strong>Riesgo de deserialización insegura (<code>CVE-2024-3660</code> / <code>pickle</code>):</strong> cargar archivos <code>.pkl</code>, <code>joblib</code> o capas custom de terceros puede ejecutar código arbitrario mediante <code>__reduce__</code>.</li>
+            <li><strong>Mitigación 1 · Formato declarativo ONNX + JSON:</strong> los modelos en producción se exportan a <code>.onnx</code> y el preprocesamiento a JSON plano, eliminando por completo <code>pickle</code> del servicio.</li>
+            <li><strong>Mitigación 2 · Verificación SHA-256 previa a la carga:</strong> antes de inicializar <code>onnxruntime.InferenceSession</code>, el servidor recalcula el SHA-256 del archivo y aborta el arranque si difiere de <code>registro.json</code>.</li>
+            <li><strong>Mitigación 3 · Contenedor endurecido:</strong> imagen base con versión fija (<code>python:3.11.11-slim</code>), usuario sin privilegios (<code>appuser</code>) y <code>CMD</code> en forma <em>exec</em>.</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <h2>Rollback Instantáneo por Variable de Entorno</h2>
+          <p class="card-desc">Sin modificar código ni reconstruir la imagen Docker, el equipo puede alternar entre la versión en producción (<code>v2</code>) y la versión de respaldo (<code>v1</code>):</p>
+          <pre class="code-block"><code># Producción (versión por defecto: v2)
+docker run -p 8000:8000 -e MODELO_VERSION=v2 demanda-agua:1.0
+
+# Rollback inmediato a v1 (con verificación SHA-256)
+docker run -p 8000:8000 -e MODELO_VERSION=v1 demanda-agua:1.0</code></pre>
+          <div class="active-box" id="mlops-active-box">Cargando estado del servicio...</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Registro de Versiones (<code>servicio/registro.json</code>)</h2>
+        <div class="table-wrap">
+          <table id="tabla-registro">
+            <thead>
+              <tr>
+                <th>Versión</th>
+                <th>Estado</th>
+                <th>Arquitectura</th>
+                <th>Formato</th>
+                <th>RMSE Val (media ± desv.)</th>
+                <th>MAE Val</th>
+                <th>Huella SHA-256</th>
+                <th>Fecha Registro</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span><strong>Grupo:</strong> Matos Huaman Elias · Rios Romero Dayana · Flores Lavada Nicole</span>
+    <span>Datos sintéticos con fines académicos · IA II (3331A3) · UPLA 2026-II</span>
+  </footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
