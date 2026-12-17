@@ -794,7 +794,8 @@ async function ejecutarPrediccion(callApi = true) {
   if (PRESET_ACTUAL_REAL !== null) {
     const err = pred - PRESET_ACTUAL_REAL;
     const pct = (Math.abs(err) / PRESET_ACTUAL_REAL) * 100;
-    realEl.textContent = `✔ Valor real registrado: ${PRESET_ACTUAL_REAL.toFixed(1)} m³ (error: ${err >= 0 ? "+" : ""}${err.toFixed(1)} m³ · ${pct.toFixed(2)}%)`;
+    const acc = Math.max(0, 100 - pct);
+    realEl.textContent = `✔ Valor real registrado: ${PRESET_ACTUAL_REAL.toFixed(1)} m³ (desviación: ${err >= 0 ? "+" : ""}${err.toFixed(1)} m³ · ${pct.toFixed(2)}% · precisión ${acc.toFixed(2)}%)`;
   } else {
     realEl.textContent = "Simulación interactiva sobre parámetros personalizados.";
   }
